@@ -1,6 +1,7 @@
 import {IAppApi} from "~/backend/IAppApi";
 import {AddDownloadRequest} from "~/interfaces/AddDownloadRequest";
 import _ from "lodash";
+import {AddDownloadRequestWithExtraInfo} from "~/interfaces/AddDownloadRequestWithExtraInfo";
 
 export class CompositeAppApi implements IAppApi {
     constructor(
@@ -34,7 +35,7 @@ export class CompositeAppApi implements IAppApi {
         throw error
     }
 
-    addDownload(request: AddDownloadRequest): Promise<boolean> {
+    addDownload(request: AddDownloadRequestWithExtraInfo): Promise<boolean> {
         return this.action(api => api.addDownload(request))
     }
 

@@ -17,6 +17,7 @@ import {getContentLength, getContentType} from "~/utils/HeaderUtils";
 import {getFileExtension, getFileFromHeaders, getFileFromUrl} from "~/utils/URLUtils";
 import _ from "lodash";
 import * as BackgroundSharedState from "~/background/BackgroundSharedState";
+import {DownloadRequestExtraInfo} from "~/interfaces/DownloadRequestExtraInfo";
 
 type TabInfo = {
     title?: string,
@@ -214,8 +215,11 @@ export abstract class DownloadLinkInterceptor {
     }
 
 
-    protected async requestAddDownload(item: DownloadRequestItem) {
-        const result = await addDownload([item])
+    protected async requestAddDownload(
+        item: DownloadRequestItem,
+        extraInfo: DownloadRequestExtraInfo,
+    ) {
+        const result = await addDownload([item], extraInfo)
         if (getLatestConfig().allowPassDownloadIfAppNotRespond) {
             return result
         }
@@ -374,7 +378,12 @@ export abstract class DownloadLinkInterceptor {
                     request.handledOnWebRequest = true
                     // direct download
                     const downloadRequestItem = this.createDirectDownloadItemFromWebRequest(request.finalRequest)
-                    const requestAccepted = await this.requestAddDownload(downloadRequestItem);
+                    const requestAccepted = await this.requestAddDownload(
+                        downloadRequestItem,
+                        {
+                            tabId: request.initialRequest.tabId
+                        }
+                    );
                     if (requestAccepted) {
                         // if (!this.canBlockResponse()) {
                         // in chrome, we must cancel download using downloads api
@@ -498,7 +507,12 @@ export abstract class DownloadLinkInterceptor {
                 suggestedName: null,
                 type: "http",
             };
-            await this.requestAddDownload(item)
+            await this.requestAddDownload(
+                item,
+                {
+                    tabId: interceptedRequest?.initialRequest.tabId
+                }
+            )
         })
     }
 

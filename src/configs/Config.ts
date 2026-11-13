@@ -3,7 +3,7 @@ import {run} from "~/utils/ScopeFunctions";
 import Constants from "~/utils/Constants";
 import {z} from "~/utils/Zod";
 import {lazy} from "~/utils/Lazy";
-import {isMac} from "~/utils/platform/Platform";
+import {getPlatform, isMac, isMobile} from "~/utils/platform/Platform";
 import {BehaviorSubject, Observable} from "rxjs";
 
 let _currentConfig: Config | null = null
@@ -68,6 +68,10 @@ const ConfigType = z.object({
         .max(MAX_ALLOWED_PORT)
         .catch(Constants.defaultPort),
     sendHeaders: z.boolean().catch(true),
+    useDeeplink: z.boolean().catch(() => {
+        return isMobile()
+    }),
+    useDeeplinkAsFallback: z.boolean().catch(false),
     registeredFileTypes: z.array(z.string()).catch(
         [
             "zip", "rar", "7z", "iso", "tar", "gz",

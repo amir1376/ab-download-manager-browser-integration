@@ -1,6 +1,7 @@
 import {IAppApi} from "~/backend/IAppApi";
 import {AddDownloadRequest} from "~/interfaces/AddDownloadRequest";
 import {NativeMessagingTransport} from "./nativemessaging/NativeMessagingTransport";
+import {AddDownloadRequestWithExtraInfo} from "~/interfaces/AddDownloadRequestWithExtraInfo";
 
 
 export class NativeMessagingApi implements IAppApi {
@@ -47,11 +48,11 @@ export class NativeMessagingApi implements IAppApi {
     }
 
     async addDownload(
-        request: AddDownloadRequest,
+        request: AddDownloadRequestWithExtraInfo,
     ): Promise<boolean> {
         return await this.transport.requestTyped<boolean>(
             "add",
-            request,
+            request.downloadRequest,
         );
     }
 

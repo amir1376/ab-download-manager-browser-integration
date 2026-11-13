@@ -91,6 +91,12 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
     sendHeaders!: boolean
 
     @observable
+    useDeeplink!: boolean
+
+    @observable
+    useDeeplinkAsFallback!: boolean
+
+    @observable
     registeredFileTypes!: string[]
 
     @observable
@@ -154,6 +160,14 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
 
     setSendHeaders(value: boolean) {
         Configs.setConfigItem("sendHeaders", value)
+    }
+
+    setUseDeeplink(value: boolean) {
+        Configs.setConfigItem("useDeeplink", value)
+    }
+
+    setUseDeeplinkAsFallback(value: boolean) {
+        Configs.setConfigItem("useDeeplinkAsFallback", value)
     }
 
     @observable
@@ -303,6 +317,13 @@ const SettingsSection: React.FC<{ vm: ToolsViewModel }> = observer((props) => {
                 onRequestTestPort={() => vm.testHttpPort()}
             />
             <Divider/>
+            <UseDeepLinkSection
+                useDeeplink={vm.useDeeplink}
+                setUseDeeplink={(v) => vm.setUseDeeplink(v)}
+                useDeeplinkAsFallback={vm.useDeeplinkAsFallback}
+                setUseDeeplinkAsFallback={(v) => vm.setUseDeeplinkAsFallback(v)}
+            />
+            <Divider/>
             <SendCookiesSection enabled={vm.sendHeaders} toggle={(v) => vm.setSendHeaders(v)}/>
         </div>
     </div>
@@ -325,11 +346,11 @@ function OptionItem(
     const className = props.className ?? ""
     return <div className={className}>
         <div className={
-            classNames(
-                "flex flex-col space-y-4",
-                enabled ? "" : "cursor-not-allowed opacity-50",
-            )
-        }>
+                 classNames(
+                     "flex flex-col space-y-4",
+                     enabled ? "" : "cursor-not-allowed opacity-50",
+                 )
+             }>
             <div className="flex flex-row items-center">
                 {props.title}
                 <div className="flex-grow"></div>
@@ -782,6 +803,60 @@ function NativeMessagingSection(
             description={
                 <div>
                     {browser.i18n.getMessage("config_native_messaging_host_description")}
+                </div>
+            }
+        />
+    </div>
+}
+
+function UseDeepLinkSection(
+    props: {
+        useDeeplink: boolean,
+        setUseDeeplink: (v: boolean) => void,
+        useDeeplinkAsFallback: boolean,
+        setUseDeeplinkAsFallback: (v: boolean) => void,
+    }
+) {
+    const useFallbackEnabled = !props.useDeeplink
+    return <div>
+        <OptionItem
+            title={
+                <div>{browser.i18n.getMessage("config_use_deeplink")}</div>
+            }
+            toggle={
+                <input checked={props.useDeeplink} onChange={e => props.setUseDeeplink(e.target.checked)}
+                       type="checkbox"
+                       className="checkbox"/>
+            }
+            description={
+                <div>
+                    {browser.i18n.getMessage("config_use_deeplink_description")}
+                </div>
+            }
+        />
+        <Divider/>
+        <OptionItem
+            enabled={useFallbackEnabled}
+            title={
+                <div>{browser.i18n.getMessage("config_use_deeplink_as_fallback")}</div>
+            }
+            toggle={
+                <input checked={props.useDeeplinkAsFallback}
+                       onChange={e => {
+                           if (!useFallbackEnabled) {
+                               return
+                           }
+                           props.setUseDeeplinkAsFallback(e.target.checked)
+                       }}
+                       type="checkbox"
+                       className={classNames(
+                           !useFallbackEnabled && "input-disabled",
+                           "checkbox"
+                       )}/>
+            }
+            description={
+                <div>
+                    {browser.i18n.getMessage("config_use_deeplink_as_fallback_description")}
                 </div>
             }
         />

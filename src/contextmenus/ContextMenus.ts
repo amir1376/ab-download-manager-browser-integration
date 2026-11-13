@@ -57,7 +57,12 @@ function createOnCLickHandlers() {
                     suggestedName: null,
                     type: "http",
                 }
-                await addDownload([downloadRequest])
+                await addDownload(
+                    [downloadRequest],
+                    {
+                        tabId: clickedTab?.id
+                    }
+                )
                 // backgroundReceiveMessage(addDownloadCommand([downloadRequest]))
                 break
             case optionIds.downloadSelectedWithAbDm:

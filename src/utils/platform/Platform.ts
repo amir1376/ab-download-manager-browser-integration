@@ -18,3 +18,8 @@ export function getPlatform() {
 export function isMac() {
     return getPlatform().os === "mac"
 }
+
+export function isMobile() {
+    const os = getPlatform().os;
+    return os == "android"
+}

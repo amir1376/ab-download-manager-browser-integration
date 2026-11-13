@@ -110,6 +110,18 @@
       }
     }
   },
+  "config_use_deeplink": {
+    "message": "Use deeplinks to send downloads"
+  },
+  "config_use_deeplink_description": {
+    "message": "Send downloads to the app using deeplinks instead of HTTP or native messaging. Enable this if neither HTTP nor native messaging is available (e.g. on Android)."
+  },
+  "config_use_deeplink_as_fallback": {
+    "message": "Use deeplinks as a fallback"
+  },
+  "config_use_deeplink_as_fallback_description": {
+    "message": "Enable this if native messaging is not available. The app will use a deeplink to start the app if needed, then send downloads through the HTTP API."
+  },
   "config_send_cookies": {
     "message": "Send Cookies"
   },

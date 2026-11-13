@@ -9,6 +9,8 @@ import {NativeMessagingApi} from "~/backend/NativeMessagingApi";
 import {NativeMessagingTransport} from "~/backend/nativemessaging/NativeMessagingTransport";
 import {CompositeAppApi} from "~/backend/CompositeAppApi";
 import {distinctUntilChanged, map} from "rxjs";
+import {DeeplinkApi} from "~/backend/DeeplinkApi";
+import {DownloadRequestExtraInfo} from "~/interfaces/DownloadRequestExtraInfo";
 
 const nativeMessagingTransport = new NativeMessagingTransport(Constants.packageName)
 
@@ -18,6 +20,8 @@ let _isNativeMessagingSupported = false
 let httpApi: HttpApi | null = null
 // lazy init
 let nativeMessaging: NativeMessagingApi | null = null
+// lazy init
+let deepLinkApi: DeeplinkApi | null = null
 
 function getHttpApi() {
     if (httpApi == null) {
@@ -25,6 +29,13 @@ function getHttpApi() {
         httpApi = createHttpApiClient(config.port)
     }
     return httpApi
+}
+
+function getDeepLinkApi() {
+    if (deepLinkApi == null) {
+        deepLinkApi = new DeeplinkApi()
+    }
+    return deepLinkApi
 }
 
 function getOrInitNativeMessagingApi() {
@@ -60,6 +71,10 @@ export function isNativeMessagingSupported(): boolean {
 
 
 function getApi(): IAppApi {
+    const config = Configs.getLatestConfig();
+    if (config.useDeeplink) {
+        return getDeepLinkApi()
+    }
     const nativeMessagingApi = getOrInitNativeMessagingApi();
     if (nativeMessagingApi.isConnected()) {
         return nativeMessagingApi
@@ -71,6 +86,9 @@ function getApi(): IAppApi {
     priority.push(httpApi)
     // otherwise try native messaging which can also open the app
     priority.push(nativeMessagingApi)
+    if (config.useDeeplinkAsFallback) {
+        priority.push(getDeepLinkApi())
+    }
 
     let reportErrorFrom: IAppApi
     if (isNativeMessagingSupported()) {
@@ -90,11 +108,15 @@ function getApi(): IAppApi {
 export async function addDownload(
     downloadRequestItems: DownloadRequestItem[],
     downloadRequestOptions: DownloadRequestOptions,
+    downloadRequestExtraInfo: DownloadRequestExtraInfo,
 ) {
     const api = getApi();
     return await api.addDownload({
-        items: downloadRequestItems,
-        options: downloadRequestOptions,
+        downloadRequest: {
+            items: downloadRequestItems,
+            options: downloadRequestOptions,
+        },
+        extraInfo: downloadRequestExtraInfo,
     })
 }
 
