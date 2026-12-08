@@ -21,6 +21,13 @@ export default defineConfig(() => {
       EnvironmentPlugin(['EXTENSION_TARGET']),
       webExtension({
         manifest: getManifest(),
+          additionalInputs: {
+              // opened by the extension itself, no need to expose it to websites
+              html: [{
+                  fileName: "src/entrypoint/DeeplinkPage/index.html",
+                  webAccessible: false,
+              }],
+          },
       }) as PluginOption,
     ],
   };

@@ -80,6 +80,9 @@
   "config_native_messaging_host_not_reachable": {
     "message": "Host Is Not Reachable"
   },
+  "config_native_messaging_grant_permission": {
+    "message": "Grant Permission"
+  },
   "config_port": {
     "message": "Port"
   },
@@ -121,6 +124,27 @@
   },
   "config_use_deeplink_as_fallback_description": {
     "message": "Enable this if native messaging is not available. The app will use a deeplink to start the app if needed, then send downloads through the HTTP API."
+  },
+  "config_use_deeplink_choice_page": {
+    "message": "Ask before opening the app using deeplink"
+  },
+  "config_use_deeplink_choice_page_description": {
+    "message": "Show a page with a button to open AB Download Manager instead of opening the deeplink directly. some chromium browsers block deeplinks that are not triggered by a click, so this is enabled by default there."
+  },
+  "deeplink_page_title": {
+    "message": "Open AB Download Manager"
+  },
+  "deeplink_page_open_app": {
+    "message": "Download with AB Download Manager"
+  },
+  "deeplink_page_description": {
+    "message": "Click the button below to send this download to AB Download Manager. Your browser may ask for permission to open it."
+  },
+  "deeplink_page_close": {
+    "message": "Close"
+  },
+  "deeplink_page_unavailable": {
+    "message": "This download request is no longer available. Please start the download again."
   },
   "config_send_cookies": {
     "message": "Send Cookies"

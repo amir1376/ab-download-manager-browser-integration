@@ -1,6 +1,7 @@
 import {createHttpApiClient, HttpApi} from "~/backend/HttpApi";
 import {run} from "~/utils/ScopeFunctions";
 import * as Configs from "~/configs/Config"
+import * as Permissions from "~/utils/Permissions"
 import {DownloadRequestItem} from "~/interfaces/DownloadRequestItem";
 import {DownloadRequestOptions} from "~/interfaces/DownloadRequestOptions";
 import Constants from "~/utils/Constants";
@@ -11,6 +12,7 @@ import {CompositeAppApi} from "~/backend/CompositeAppApi";
 import {distinctUntilChanged, map} from "rxjs";
 import {DeeplinkApi} from "~/backend/DeeplinkApi";
 import {DownloadRequestExtraInfo} from "~/interfaces/DownloadRequestExtraInfo";
+import {isMobile} from "~/utils/platform/Platform";
 
 const nativeMessagingTransport = new NativeMessagingTransport(Constants.packageName)
 
@@ -45,15 +47,33 @@ function getOrInitNativeMessagingApi() {
     return nativeMessaging
 }
 
-export async function boot() {
+async function initializeNativeMessagingIfSupported() {
     const nativeMessagingApi = getOrInitNativeMessagingApi()
-
+    if (isMobile()) {
+        console.log("Native messaging is not available on mobile")
+        _isNativeMessagingSupported = false
+        return
+    }
+    if (!await Permissions.isNativeMessagingPermissionGranted()) {
+        console.log("Native messaging is not granted")
+        _isNativeMessagingSupported = false
+        return
+    }
     _isNativeMessagingSupported = await nativeMessagingApi.test()
     if (isNativeMessagingSupported()) {
-        console.log("Native messaging is available")
+        console.log("Native messaging is reachable")
     } else {
-        console.log("Native messaging is not available!")
+        console.log("Native messaging is not reachable!")
     }
+}
+
+export async function boot() {
+    await initializeNativeMessagingIfSupported()
+
+    Permissions.observeIsNativeMessagingPermissionGranted()
+        .subscribe((granted) => {
+            initializeNativeMessagingIfSupported()
+        })
 
     Configs.getOnChanged()
         .pipe(map((config) => config.port))

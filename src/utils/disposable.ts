@@ -1,31 +1,32 @@
-
 export type DisposableFunction = () => any;
 export type DisposablePossibleType = Disposable | DisposableFunction
-export class Disposable{
+
+export class Disposable {
     private disposables: Array<DisposablePossibleType> = [];
-    add(disposable: DisposablePossibleType){
+
+    add(disposable: DisposablePossibleType) {
         this.disposables.push(disposable)
     }
 
-    private _dispose(disposable: DisposablePossibleType){
-        if (disposable instanceof Disposable){
+    private _dispose(disposable: DisposablePossibleType) {
+        if (disposable instanceof Disposable) {
             //nested
             disposable.dispose()
-        }else {
+        } else {
             //fun
             disposable()
         }
     }
 
-    dispose():void{
+    dispose(): void {
         for (const disposable of this.disposables) {
             try {
                 this._dispose(disposable)
-            }catch (e){
-                console.error("can't dispose a disposable",e)
+            } catch (e) {
+                console.error("can't dispose a disposable", e)
             }
         }
-        this.disposables=[]
+        this.disposables = []
     }
 }
 
@@ -35,30 +36,31 @@ export type AsyncDisposablePossibleType =
     | AsyncDisposable
     | AsyncDisposableFunction
 
-export class AsyncDisposable{
+export class AsyncDisposable {
     private disposables: Array<AsyncDisposablePossibleType> = [];
-    add(disposable:AsyncDisposablePossibleType){
+
+    add(disposable: AsyncDisposablePossibleType) {
         this.disposables.push(disposable)
     }
 
-    private async _dispose(disposable:AsyncDisposablePossibleType){
-        if (disposable instanceof AsyncDisposable){
+    private async _dispose(disposable: AsyncDisposablePossibleType) {
+        if (disposable instanceof AsyncDisposable) {
             await disposable.dispose()
-        } else if ( disposable instanceof Disposable){
+        } else if (disposable instanceof Disposable) {
             disposable.dispose()
-        }else {
+        } else {
             await disposable()
         }
     }
 
-    async dispose(){
+    async dispose() {
         for (const disposable of this.disposables) {
             try {
                 await this._dispose(disposable)
-            }catch (e){
-                console.error("can't dispose a disposable: ",e)
+            } catch (e) {
+                console.error("can't dispose a disposable: ", e)
             }
         }
-        this.disposables=[]
+        this.disposables = []
     }
 }
