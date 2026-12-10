@@ -133,6 +133,7 @@ export async function addDownload(
     const api = getApi();
     return await api.addDownload({
         downloadRequest: {
+            requestId: crypto.randomUUID(),
             items: downloadRequestItems,
             options: downloadRequestOptions,
         },
