@@ -18,7 +18,10 @@ export function getManifestForChrome(): ManifestV3 {
         },
         action: getBrowserActionInfo(),
         host_permissions: getHostPermissions(),
-        permissions: getCommonPermissions(),
+        permissions: [
+            ...getCommonPermissions(),
+            "nativeMessaging",
+        ],
     }
     /*return {
         manifest_version: 2,

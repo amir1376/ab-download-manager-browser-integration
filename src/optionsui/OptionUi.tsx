@@ -21,9 +21,20 @@ import {defineExtensionEntry} from "~/utils/DefineExtensionEntry";
 import {createRoot} from "react-dom/client";
 import OptionUiEntryType from "~/utils/EntryPointTypes/OptionUi/OptionUiEntryType";
 import {isModifierKey, normalizeShortcut, parseShortcut} from "~/utils/Shortcut";
-import {isMac} from "~/utils/platform/Platform";
+import {isMac, isMobile} from "~/utils/platform/Platform";
+import {Disposable} from "~/utils/disposable";
+import {convertRxSubscriptionToDisposable} from "~/utils/DisposableUtils";
+import * as Permissions from "~/utils/Permissions";
+import {requestNativeMessagingPermission} from "~/utils/Permissions";
+import {isContextMenuAvailable} from "~/contextmenus/ContextMenuAvailabilityCheck";
 
 class ToolsViewModelEvent {
+}
+
+enum NativeMessagingTestResult {
+    PermissionNotGranted,
+    Reachable,
+    NotReachable,
 }
 
 class PortTestResult extends ToolsViewModelEvent {
@@ -58,13 +69,26 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
         (this as Config)[key] = value
     }
 
+    private disposable = new Disposable()
+
     protected setUp() {
-        Configs.getOnChanged().subscribe((config) => {
+        const cancellConfigListener = Configs.getOnChanged().subscribe((config) => {
             configKeys.forEach((k) => {
                 this.setConfigItem(k, config[k])
             })
         })
+        const nativeMessagingPermissionListener = Permissions.observeIsNativeMessagingPermissionGranted()
+            .subscribe(() => {
+                this.testNativeMessaging()
+            })
+        this.disposable.add(convertRxSubscriptionToDisposable(cancellConfigListener))
+        this.disposable.add(convertRxSubscriptionToDisposable(nativeMessagingPermissionListener))
+
         this.testNativeMessaging()
+    }
+
+    protected cleanUp() {
+        this.disposable.dispose()
     }
 
     @observable
@@ -89,6 +113,15 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
 
     @observable
     sendHeaders!: boolean
+
+    @observable
+    useDeeplink!: boolean
+
+    @observable
+    useDeeplinkAsFallback!: boolean
+
+    @observable
+    useDeeplinkChoicePage!: boolean
 
     @observable
     registeredFileTypes!: string[]
@@ -156,14 +189,30 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
         Configs.setConfigItem("sendHeaders", value)
     }
 
+    setUseDeeplink(value: boolean) {
+        Configs.setConfigItem("useDeeplink", value)
+    }
+
+    setUseDeeplinkAsFallback(value: boolean) {
+        Configs.setConfigItem("useDeeplinkAsFallback", value)
+    }
+
+    setUseDeeplinkChoicePage(value: boolean) {
+        Configs.setConfigItem("useDeeplinkChoicePage", value)
+    }
+
     @observable
-    nativeMessagingAvailable: boolean | null = null
+    nativeMessagingAvailable: NativeMessagingTestResult | null = null
 
     testNativeMessaging() {
         run(async () => {
+            if (!(await Permissions.isNativeMessagingPermissionGranted())) {
+                this.nativeMessagingAvailable = NativeMessagingTestResult.PermissionNotGranted
+                return
+            }
             const result = await sendMessage(DefinedCommands.TEST_NATIVE_MESSAGING, undefined, "background")
             if (typeof result === "boolean") {
-                this.nativeMessagingAvailable = result
+                this.nativeMessagingAvailable = result ? NativeMessagingTestResult.Reachable : NativeMessagingTestResult.NotReachable
             } else {
                 console.log("there is no valid result for ping")
             }
@@ -215,7 +264,7 @@ const App: React.FC<{
         vm.addEventListener(listener)
         return () => vm.removeEventListener(listener)
     });
-    return <div data-theme="dark" className="w-96 m-auto">
+    return <div data-theme="dark" className="w-full max-w-96 mx-auto">
         <Header/>
         <SettingsSection vm={vm}/>
         <Footer/>
@@ -257,6 +306,8 @@ function Footer() {
 
 const SettingsSection: React.FC<{ vm: ToolsViewModel }> = observer((props) => {
     const vm = props.vm
+    const isMobileTarget = isMobile();
+    const contextMenuAvailable = isContextMenuAvailable();
     return <div className="bg-base-200">
         <div className="p-4 flex flex-row flex-nowrap items-center space-x-4">
             <SettingsIcon className="w-8 h-8"/>
@@ -282,25 +333,54 @@ const SettingsSection: React.FC<{ vm: ToolsViewModel }> = observer((props) => {
             <Divider/>
             <ShowPopupSection value={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
             <Divider/>
-            <ContextMenuEnabledSection value={vm.contextMenuEnabled} toggle={(v) => vm.setContextMenuEnabled(v)}/>
-            <Divider/>
+            {
+                contextMenuAvailable && <>
+                    <ContextMenuEnabledSection value={vm.contextMenuEnabled} toggle={(v) => vm.setContextMenuEnabled(v)}/>
+                    <Divider/>
+                </>
+            }
             <SilentDownloadSection
                 silentAddEnabled={vm.silentAddDownload}
                 setSilentAddEnabled={(v) => vm.setSilentAddDownload(v)}
                 silentStartEnabled={vm.silentStartDownload}
                 setSilentStartEnabled={(v) => vm.setSilentStartDownload(v)}
             />
+            {
+                !isMobileTarget && <>
+                    <Divider/>
+                    <NativeMessagingSection
+                        isNativeMessagingReachable={vm.nativeMessagingAvailable}
+                        onRequestPermission={
+                            () => {
+                                run(async () => {
+                                    try {
+                                        await requestNativeMessagingPermission()
+                                    } catch (e) {
+                                        console.error(e)
+                                    }
+                                })
+                            }
+                        }
+                    />
+                    <Divider/>
+                    <HttpApiSection
+                        port={vm.port}
+                        setPort={(p) => vm.setPort(p)}
+                        apiKey={vm.apiKey}
+                        setApiKey={(p) => vm.setApiKey(p)}
+                        onRequestTestPort={() => vm.testHttpPort()}
+                    />
+                </>
+            }
             <Divider/>
-            <NativeMessagingSection
-                isNativeMessagingAvailable={vm.nativeMessagingAvailable}
-            />
-            <Divider/>
-            <HttpApiSection
-                port={vm.port}
-                setPort={(p) => vm.setPort(p)}
-                apiKey={vm.apiKey}
-                setApiKey={(p) => vm.setApiKey(p)}
-                onRequestTestPort={() => vm.testHttpPort()}
+            <UseDeepLinkSection
+                canChangeDeeplinkState={!isMobileTarget}
+                useDeeplink={vm.useDeeplink}
+                setUseDeeplink={(v) => vm.setUseDeeplink(v)}
+                useDeeplinkAsFallback={vm.useDeeplinkAsFallback}
+                setUseDeeplinkAsFallback={(v) => vm.setUseDeeplinkAsFallback(v)}
+                useDeeplinkChoicePage={vm.useDeeplinkChoicePage}
+                setUseDeeplinkChoicePage={(v) => vm.setUseDeeplinkChoicePage(v)}
             />
             <Divider/>
             <SendCookiesSection enabled={vm.sendHeaders} toggle={(v) => vm.setSendHeaders(v)}/>
@@ -325,11 +405,11 @@ function OptionItem(
     const className = props.className ?? ""
     return <div className={className}>
         <div className={
-            classNames(
-                "flex flex-col space-y-4",
-                enabled ? "" : "cursor-not-allowed opacity-50",
-            )
-        }>
+                 classNames(
+                     "flex flex-col space-y-4",
+                     enabled ? "" : "cursor-not-allowed opacity-50",
+                 )
+             }>
             <div className="flex flex-row items-center">
                 {props.title}
                 <div className="flex-grow"></div>
@@ -758,19 +838,29 @@ function HttpApiSection(
 
 function NativeMessagingSection(
     props: {
-        isNativeMessagingAvailable: boolean | null
+        isNativeMessagingReachable: NativeMessagingTestResult | null
+        onRequestPermission: () => void,
     }
 ) {
     let reachableContent
-    if (props.isNativeMessagingAvailable === true) {
-        reachableContent = <div className="text-success font-bold">
-            {browser.i18n.getMessage("config_native_messaging_host_reachable")}
-        </div>
-    }
-    if (props.isNativeMessagingAvailable === false) {
-        reachableContent = <div className="text-warning font-bold">
-            {browser.i18n.getMessage("config_native_messaging_host_not_reachable")}
-        </div>
+    switch (props.isNativeMessagingReachable) {
+        case NativeMessagingTestResult.Reachable:
+            reachableContent = <div className="text-success font-bold">
+                {browser.i18n.getMessage("config_native_messaging_host_reachable")}
+            </div>
+            break;
+        case NativeMessagingTestResult.NotReachable:
+            reachableContent = <div className="text-warning font-bold">
+                {browser.i18n.getMessage("config_native_messaging_host_not_reachable")}
+            </div>
+            break;
+        case NativeMessagingTestResult.PermissionNotGranted:
+            reachableContent = <div
+                onClick={() => props.onRequestPermission()}
+                className="btn btn-warning">
+                {browser.i18n.getMessage("config_native_messaging_grant_permission")}
+            </div>
+            break;
     }
 
     return <div>
@@ -782,6 +872,81 @@ function NativeMessagingSection(
             description={
                 <div>
                     {browser.i18n.getMessage("config_native_messaging_host_description")}
+                </div>
+            }
+        />
+    </div>
+}
+
+function UseDeepLinkSection(
+    props: {
+        canChangeDeeplinkState: boolean,
+        useDeeplink: boolean,
+        setUseDeeplink: (v: boolean) => void,
+        useDeeplinkAsFallback: boolean,
+        setUseDeeplinkAsFallback: (v: boolean) => void,
+        useDeeplinkChoicePage: boolean,
+        setUseDeeplinkChoicePage: (v: boolean) => void,
+    }
+) {
+    const useFallbackEnabled = !props.useDeeplink
+    return <div>
+        <OptionItem
+            enabled={props.canChangeDeeplinkState}
+            title={
+                <div>{browser.i18n.getMessage("config_use_deeplink")}</div>
+            }
+            toggle={
+                <input checked={props.useDeeplink} onChange={e => props.setUseDeeplink(e.target.checked)}
+                       type="checkbox"
+                       className="checkbox"/>
+            }
+            description={
+                <div>
+                    {browser.i18n.getMessage("config_use_deeplink_description")}
+                </div>
+            }
+        />
+        <Divider/>
+        <OptionItem
+            enabled={useFallbackEnabled}
+            title={
+                <div>{browser.i18n.getMessage("config_use_deeplink_as_fallback")}</div>
+            }
+            toggle={
+                <input checked={props.useDeeplinkAsFallback}
+                       onChange={e => {
+                           if (!useFallbackEnabled) {
+                               return
+                           }
+                           props.setUseDeeplinkAsFallback(e.target.checked)
+                       }}
+                       type="checkbox"
+                       className={classNames(
+                           !useFallbackEnabled && "input-disabled",
+                           "checkbox"
+                       )}/>
+            }
+            description={
+                <div>
+                    {browser.i18n.getMessage("config_use_deeplink_as_fallback_description")}
+                </div>
+            }
+        />
+        <Divider/>
+        <OptionItem
+            title={
+                <div>{browser.i18n.getMessage("config_use_deeplink_choice_page")}</div>
+            }
+            toggle={
+                <input checked={props.useDeeplinkChoicePage}
+                       onChange={e => props.setUseDeeplinkChoicePage(e.target.checked)}
+                       type="checkbox"
+                       className="checkbox"/>
+            }
+            description={
+                <div>
+                    {browser.i18n.getMessage("config_use_deeplink_choice_page_description")}
                 </div>
             }
         />
@@ -814,6 +979,7 @@ export default defineExtensionEntry()
     .withType(OptionUiEntryType)
     .withInit(async (ctx) => {
         const vm = new ToolsViewModel(ctx.getLatestConfig())
+        document.title = browser.i18n.getMessage("option_ui_title")
         const container = document.getElementById("app")!
         createRoot(container).render(
             <App vm={vm}/>

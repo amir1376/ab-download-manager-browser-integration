@@ -14,7 +14,9 @@ import BackgroundEntryType from "~/utils/EntryPointTypes/background/BackgroundEn
 
 function receiveMessageFromContentScripts() {
     onMessage(DefinedCommands.ADD_DOWNLOAD, async (msg) => {
-        return await addDownload(msg.data)
+        return await addDownload(msg.data, {
+            tabId: msg.sender.tabId
+        })
     })
     onMessage(DefinedCommands.TEST_HTTP_PORT, async (msg) => {
         return await backend.httpPing(msg.data)

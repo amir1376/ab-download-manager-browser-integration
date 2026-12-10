@@ -1,6 +1,7 @@
 import {createHttpApiClient, HttpApi} from "~/backend/HttpApi";
 import {run} from "~/utils/ScopeFunctions";
 import * as Configs from "~/configs/Config"
+import * as Permissions from "~/utils/Permissions"
 import {DownloadRequestItem} from "~/interfaces/DownloadRequestItem";
 import {DownloadRequestOptions} from "~/interfaces/DownloadRequestOptions";
 import Constants from "~/utils/Constants";
@@ -9,6 +10,9 @@ import {NativeMessagingApi} from "~/backend/NativeMessagingApi";
 import {NativeMessagingTransport} from "~/backend/nativemessaging/NativeMessagingTransport";
 import {CompositeAppApi} from "~/backend/CompositeAppApi";
 import {distinctUntilChanged, map} from "rxjs";
+import {DeeplinkApi} from "~/backend/DeeplinkApi";
+import {DownloadRequestExtraInfo} from "~/interfaces/DownloadRequestExtraInfo";
+import {isMobile} from "~/utils/platform/Platform";
 
 const nativeMessagingTransport = new NativeMessagingTransport(Constants.packageName)
 
@@ -18,6 +22,8 @@ let _isNativeMessagingSupported = false
 let httpApi: HttpApi | null = null
 // lazy init
 let nativeMessaging: NativeMessagingApi | null = null
+// lazy init
+let deepLinkApi: DeeplinkApi | null = null
 
 function getHttpApi() {
     if (httpApi == null) {
@@ -27,6 +33,13 @@ function getHttpApi() {
     return httpApi
 }
 
+function getDeepLinkApi() {
+    if (deepLinkApi == null) {
+        deepLinkApi = new DeeplinkApi()
+    }
+    return deepLinkApi
+}
+
 function getOrInitNativeMessagingApi() {
     if (nativeMessaging == null) {
         nativeMessaging = new NativeMessagingApi(nativeMessagingTransport)
@@ -34,15 +47,33 @@ function getOrInitNativeMessagingApi() {
     return nativeMessaging
 }
 
-export async function boot() {
+async function initializeNativeMessagingIfSupported() {
     const nativeMessagingApi = getOrInitNativeMessagingApi()
-
+    if (isMobile()) {
+        console.log("Native messaging is not available on mobile")
+        _isNativeMessagingSupported = false
+        return
+    }
+    if (!await Permissions.isNativeMessagingPermissionGranted()) {
+        console.log("Native messaging is not granted")
+        _isNativeMessagingSupported = false
+        return
+    }
     _isNativeMessagingSupported = await nativeMessagingApi.test()
     if (isNativeMessagingSupported()) {
-        console.log("Native messaging is available")
+        console.log("Native messaging is reachable")
     } else {
-        console.log("Native messaging is not available!")
+        console.log("Native messaging is not reachable!")
     }
+}
+
+export async function boot() {
+    await initializeNativeMessagingIfSupported()
+
+    Permissions.observeIsNativeMessagingPermissionGranted()
+        .subscribe((granted) => {
+            initializeNativeMessagingIfSupported()
+        })
 
     Configs.getOnChanged()
         .pipe(map((config) => config.port))
@@ -60,6 +91,10 @@ export function isNativeMessagingSupported(): boolean {
 
 
 function getApi(): IAppApi {
+    const config = Configs.getLatestConfig();
+    if (config.useDeeplink) {
+        return getDeepLinkApi()
+    }
     const nativeMessagingApi = getOrInitNativeMessagingApi();
     if (nativeMessagingApi.isConnected()) {
         return nativeMessagingApi
@@ -71,6 +106,9 @@ function getApi(): IAppApi {
     priority.push(httpApi)
     // otherwise try native messaging which can also open the app
     priority.push(nativeMessagingApi)
+    if (config.useDeeplinkAsFallback) {
+        priority.push(getDeepLinkApi())
+    }
 
     let reportErrorFrom: IAppApi
     if (isNativeMessagingSupported()) {
@@ -90,11 +128,15 @@ function getApi(): IAppApi {
 export async function addDownload(
     downloadRequestItems: DownloadRequestItem[],
     downloadRequestOptions: DownloadRequestOptions,
+    downloadRequestExtraInfo: DownloadRequestExtraInfo,
 ) {
     const api = getApi();
     return await api.addDownload({
-        items: downloadRequestItems,
-        options: downloadRequestOptions,
+        downloadRequest: {
+            items: downloadRequestItems,
+            options: downloadRequestOptions,
+        },
+        extraInfo: downloadRequestExtraInfo,
     })
 }
 

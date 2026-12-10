@@ -6,9 +6,11 @@ import browser from "webextension-polyfill";
 import {defaultDownloadRequestOptions, DownloadRequestOptions} from "~/interfaces/DownloadRequestOptions";
 import {getLatestConfig} from "~/configs/Config";
 import {run} from "~/utils/ScopeFunctions";
+import {DownloadRequestExtraInfo} from "~/interfaces/DownloadRequestExtraInfo";
 
 export async function addDownload(
     data: DownloadRequestItem[],
+    extraInfo: DownloadRequestExtraInfo,
 ) {
     const config = getLatestConfig()
     const options: DownloadRequestOptions = {...defaultDownloadRequestOptions}
@@ -17,7 +19,7 @@ export async function addDownload(
         options.silentStart = config.silentStartDownload
     }
     const response = !!await usingBackend(async () => {
-        return await backend.addDownload(data, options)
+        return await backend.addDownload(data, options, extraInfo)
     });
     if (response && config.silentAddDownload && data.length == 1) {
         run(() => {

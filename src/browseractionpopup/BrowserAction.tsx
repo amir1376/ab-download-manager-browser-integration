@@ -1,4 +1,4 @@
-import React, {ReactNode} from "react";
+import React, {ReactNode, useEffect, useState} from "react";
 import "~/assets/css/styles.css"
 import {BaseViewModel, useViewModel} from "~/base/BaseViewModel";
 import {action, makeObservable, observable} from "mobx";
@@ -6,12 +6,16 @@ import {observer} from "mobx-react-lite"
 import {run} from "~/utils/ScopeFunctions";
 import * as Configs from "~/configs/Config";
 import browser from "webextension-polyfill";
-import {AppIcon, SettingsIcon} from "~/components/ReactIcons";
+import {AppIcon, NextIcon, SettingsIcon} from "~/components/ReactIcons";
 import {sendMessage} from "webext-bridge/popup";
 import {DefinedCommands} from "~/message/Commands";
 import {defineExtensionEntry} from "~/utils/DefineExtensionEntry";
 import {createRoot} from "react-dom/client";
 import BrowserActionEntryType from "~/utils/EntryPointTypes/BrowserAction/BrowserActionEntryType";
+import {isMobile} from "~/utils/platform/Platform";
+import {Disposable} from "~/utils/disposable";
+import {convertRxSubscriptionToDisposable} from "~/utils/DisposableUtils";
+import * as Permissions from "~/utils/Permissions";
 
 class BrowserActionViewModel extends BaseViewModel {
     private readonly keys: string[]
@@ -27,12 +31,15 @@ class BrowserActionViewModel extends BaseViewModel {
             })
     }
 
+    private disposable = new Disposable()
+
     protected setUp() {
-        Configs.getOnChanged().subscribe((config) => {
+        const configChangeSubscription = Configs.getOnChanged().subscribe((config) => {
             this.autoCaptureLinks = config.autoCaptureLinks
             this.popupEnabled = config.popupEnabled
             this.silentAddDownload = config.silentAddDownload
         })
+        this.disposable.add(convertRxSubscriptionToDisposable(configChangeSubscription))
         run(async () => {
             const isAppReachable = await sendMessage(
                 DefinedCommands.IS_APP_REACHABLE,
@@ -41,6 +48,10 @@ class BrowserActionViewModel extends BaseViewModel {
             )
             this.setCanReachable(isAppReachable)
         })
+    }
+
+    protected cleanUp() {
+        this.disposable.dispose()
     }
 
     @observable
@@ -75,7 +86,10 @@ class BrowserActionViewModel extends BaseViewModel {
 
 function MoreSettings() {
     return <OptionItem
-        onClick={() => browser.runtime.openOptionsPage()}
+        onClick={() => {
+            browser.runtime.openOptionsPage()
+            window.close()
+        }}
         left={
             browser.i18n.getMessage("browser_action_more_settings")
         }
@@ -115,7 +129,7 @@ function Header(
         <div className="min-w-[1rem] flex-1"/>
         <div>
             <span>{browser.i18n.getMessage("browser_action_popup_title")}</span>
-            {status}
+            {!isMobile() && status}
         </div>
     </div>
 }
@@ -127,6 +141,7 @@ const BrowserActionUi: React.FC<{
     return <div data-theme="dark" className="m-auto w-max">
         <Header canReachable={vm.canReachable}/>
         <div className="bg-base-200 shadow">
+            <PermissionsRequests/>
             <AutoCaptureSection enabled={vm.autoCaptureLinks} toggle={(v) => vm.setAutoCaptureLinks(v)}/>
             <EnableSection enabled={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
             <SilentAddDownload enabled={vm.silentAddDownload} toggle={(v) => vm.setSilentAddDownload(v)}/>
@@ -196,6 +211,70 @@ function SilentAddDownload(
                 checked={props.enabled}
                 type="checkbox"
                 className="checkbox"/>
+        }
+    />
+}
+
+function PermissionsRequests() {
+    return <>
+        <NativeMessagingPermission/>
+    </>
+}
+
+function NativeMessagingPermission() {
+    const [nativeMessagingGranted, setNativeMessagingGranted] = useState<boolean | null>(null)
+    useEffect(
+        () => {
+            Permissions
+                .isNativeMessagingPermissionGranted()
+                .then(setNativeMessagingGranted)
+            const subscription = Permissions
+                .observeIsNativeMessagingPermissionGranted()
+                .subscribe(setNativeMessagingGranted)
+            return () => {
+                subscription.unsubscribe()
+            }
+        }, []
+    )
+
+    const shouldRequestPermission = !isMobile() && nativeMessagingGranted === false
+    return <>
+        {shouldRequestPermission && <PermissionButton
+            onClick={() => {
+                Permissions.requestNativeMessagingPermission()
+            }}
+            title={browser.i18n.getMessage("config_native_messaging_host")}
+            description={browser.i18n.getMessage("config_native_messaging_grant_permission")}
+        />}
+    </>
+}
+
+function PermissionButton(
+    props: {
+        title: string,
+        description: string,
+        onClick: () => void,
+    }
+) {
+    return <OptionItem
+        onClick={
+            () => {
+                props.onClick()
+                window.close()
+            }
+        }
+        left={
+            <div className="flex flex-col">
+            <span>
+                {props.title}
+            </span>
+                <span className="text-warning">
+                {props.description}
+            </span>
+            </div>
+        }
+        right={
+            <NextIcon className="w-6 h-6"/>
         }
     />
 }

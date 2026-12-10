@@ -6,6 +6,7 @@ import {addDownload, getHeadersForUrl} from "~/background/actions";
 import {DefinedCommands} from "~/message/Commands";
 import {distinctUntilChanged, map} from "rxjs";
 import {DisposablePossibleType} from "~/utils/disposable";
+import {isContextMenuAvailable} from "~/contextmenus/ContextMenuAvailabilityCheck";
 
 const optionIds = Object.freeze({
     downloadWithAbDm: "download-with-ab-dm",
@@ -57,7 +58,12 @@ function createOnCLickHandlers() {
                     suggestedName: null,
                     type: "http",
                 }
-                await addDownload([downloadRequest])
+                await addDownload(
+                    [downloadRequest],
+                    {
+                        tabId: clickedTab?.id
+                    }
+                )
                 // backgroundReceiveMessage(addDownloadCommand([downloadRequest]))
                 break
             case optionIds.downloadSelectedWithAbDm:
@@ -92,6 +98,11 @@ function updateOptionsOnConfigChanges() {
 }
 
 export function initializeOptions(): DisposablePossibleType {
+    if (!isContextMenuAvailable()) {
+        // there is no context menus
+        return () => {
+        }
+    }
     const subscription = updateOptionsOnConfigChanges()
     createOnCLickHandlers()
     return () => {

@@ -3,8 +3,9 @@ import {run} from "~/utils/ScopeFunctions";
 import Constants from "~/utils/Constants";
 import {z} from "~/utils/Zod";
 import {lazy} from "~/utils/Lazy";
-import {isMac} from "~/utils/platform/Platform";
+import {getPlatform, isMac, isMobile} from "~/utils/platform/Platform";
 import {BehaviorSubject, Observable} from "rxjs";
+import {isChrome} from "~/utils/ExtensionInfo";
 
 let _currentConfig: Config | null = null
 
@@ -61,13 +62,24 @@ export const MAX_ALLOWED_PORT = 65535
  */
 const ConfigType = z.object({
     autoCaptureLinks: z.boolean().catch(true),
-    popupEnabled: z.boolean().catch(true),
+    popupEnabled: z.boolean().catch(() => {
+        return !isMobile()
+    }),
     contextMenuEnabled: z.boolean().catch(true),
     port: z.int()
         .min(MIN_ALLOWED_PORT)
         .max(MAX_ALLOWED_PORT)
         .catch(Constants.defaultPort),
     sendHeaders: z.boolean().catch(true),
+    useDeeplink: z.boolean().catch(() => {
+        return isMobile()
+    }),
+    useDeeplinkAsFallback: z.boolean().catch(false),
+    // Browsers like Chromium block custom protocol navigation without a user gesture,
+    // so the user picks how to download on an extension page instead.
+    useDeeplinkChoicePage: z.boolean().catch(() => {
+        return isChrome()
+    }),
     registeredFileTypes: z.array(z.string()).catch(
         [
             "zip", "rar", "7z", "iso", "tar", "gz",

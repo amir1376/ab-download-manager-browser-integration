@@ -6,6 +6,7 @@ import {getLatestConfig} from "~/configs/Config";
 import {isNullOrBlank} from "~/utils/StringUtils";
 import {head} from "lodash";
 import Constants from "~/utils/Constants";
+import {AddDownloadRequestWithExtraInfo} from "~/interfaces/AddDownloadRequestWithExtraInfo";
 
 export function createHttpApiClient(
     port: number,
@@ -55,8 +56,8 @@ export class HttpApi implements IAppApi {
         return response
     }
 
-    async addDownload(request: AddDownloadRequest) {
-        await this.request("add", request)
+    async addDownload(request: AddDownloadRequestWithExtraInfo) {
+        await this.request("add", request.downloadRequest)
         return true
     }
 
