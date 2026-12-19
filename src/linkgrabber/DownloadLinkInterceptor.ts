@@ -18,6 +18,7 @@ import {getFileExtension, getFileFromHeaders, getFileFromUrl} from "~/utils/URLU
 import _ from "lodash";
 import * as BackgroundSharedState from "~/background/BackgroundSharedState";
 import {DownloadRequestExtraInfo} from "~/interfaces/DownloadRequestExtraInfo";
+import {matchesFileTypePattern} from "~/utils/FileTypeMatcher";
 
 type TabInfo = {
     title?: string,
@@ -122,11 +123,7 @@ export abstract class DownloadLinkInterceptor {
     }
 
     protected isInRegisteredFileFormats(fileExtension: string) {
-        const extension = fileExtension.toLowerCase()
-        if (!Configs.getLatestConfig().registeredFileTypes.includes(extension)) {
-            return false
-        }
-        return true
+        return matchesFileTypePattern(fileExtension, Configs.getLatestConfig().registeredFileTypes)
     }
 
     private doWeAcceptThisFileSize(contentLength: number | null): boolean {
