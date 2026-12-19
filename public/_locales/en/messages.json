@@ -39,7 +39,7 @@
     "message": "Reset to default"
   },
   "config_auto_capture_links_file_extensions_description": {
-    "message": "Enter each file extension that you want to be captured then press enter"
+    "message": "Enter file extensions to capture, separated by spaces, commas, or newlines. Use * as a wildcard (or alone to capture all files)."
   },
   "config_blacklisted_urls_description": {
     "message": "Enter URLs you don't want to be captured (one per line, wildcards (*) supported)"

@@ -540,7 +540,7 @@ function AutoCaptureSection(
     useEffect(() => {
         props.setFileTypes(
             fileTypesString
-                .split(" ")
+                .split(/[\s,]+/)
                 .filter(l => !isBlank(l))
         )
     }, [fileTypesString]);
