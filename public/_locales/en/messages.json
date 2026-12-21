@@ -155,6 +155,12 @@
   "browser_action_more_settings": {
     "message": "More settings"
   },
+  "config_ignore_this_website": {
+    "message": "Ignore this website"
+  },
+  "config_ignore_this_website_unavailable": {
+    "message": "Not available on this page"
+  },
   "connection_error_api_error": {
     "message": "There is a problem with the app api, make sure to update both the app and extension to the latest version"
   },
